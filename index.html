@@ -488,20 +488,55 @@
     addEventListener("keydown", (e) => { if (e.key === "Escape") { if (modal.classList.contains("show")) modal.classList.remove("show"); else if (mode === "tree") enterCabin(); } });
     addEventListener("pointermove", (e) => { cursorOffset.x = (e.clientX / innerWidth) * 2 - 1; cursorOffset.y = -(e.clientY / innerHeight) * 2 + 1; });
 
-    addEventListener("click", (e) => {
-      if (e.target.closest("button") || e.target.closest("#ytWrap") || modal.classList.contains("show")) return;
-      pointer.x = (e.clientX / innerWidth) * 2 - 1; pointer.y = -(e.clientY / innerHeight) * 2 + 1;
-      raycaster.setFromCamera(pointer, camera);
-      if (mode === "outside") { if (raycaster.intersectObjects(doorPivot.children, true).length > 0) enterCabin(); return; }
-      if (raycaster.intersectObjects(catGroup.children, true).length > 0) { playPurr(); return; }
-      const photoHits = raycaster.intersectObjects(photoHitTargets, false);
-      if (photoHits.length > 0) {
-        const d = photoHits[0].object.userData;
-        letterPhoto.style.objectPosition = d.objectPosition || "center 15%";
-        letterPhoto.src = d.img; letterTitle.textContent = d.title; letterBody.textContent = d.message; modal.classList.add("show"); return;
-      }
-      if (mode === "inside" && raycaster.intersectObjects(treeHitMeshes, false).length > 0) focusTree();
-    });
+    let touchDownPos = null;
+const TAP_MAX_MOVE_PX = 10;
+
+function triggerSceneAction(clientX, clientY) {
+  pointer.x = (clientX / innerWidth) * 2 - 1;
+  pointer.y = -(clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+
+  if (mode === "outside") {
+    if (raycaster.intersectObjects(doorPivot.children, true).length > 0) enterCabin();
+    return;
+  }
+  if (raycaster.intersectObjects(catGroup.children, true).length > 0) {
+    playPurr();
+    return;
+  }
+  const photoHits = raycaster.intersectObjects(photoHitTargets, true);
+  if (photoHits.length > 0) {
+    const d = photoHits[0].object.userData;
+    letterPhoto.style.objectPosition = d.objectPosition || "center 15%";
+    letterPhoto.src = d.img;
+    letterTitle.textContent = d.title;
+    letterBody.textContent = d.message;
+    modal.classList.add("show");
+    return;
+  }
+  if (mode === "inside" && raycaster.intersectObjects(treeHitMeshes, true).length > 0) {
+    focusTree();
+  }
+}
+
+addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary) return;
+  if (e.target.closest("button") || e.target.closest("#ytWrap") || modal.classList.contains("show")) return;
+  touchDownPos = { x: e.clientX, y: e.clientY };
+});
+
+addEventListener("pointerup", (e) => {
+  if (!e.isPrimary || !touchDownPos) return;
+  const dist = Math.hypot(e.clientX - touchDownPos.x, e.clientY - touchDownPos.y);
+  touchDownPos = null;
+  if (dist > TAP_MAX_MOVE_PX) return;
+  triggerSceneAction(e.clientX, e.clientY);
+});
+
+addEventListener("pointercancel", () => {
+  touchDownPos = null;
+});
+  
 
     const clock = new THREE.Clock();
     function animate() {
